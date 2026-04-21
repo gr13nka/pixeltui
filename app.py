@@ -55,7 +55,9 @@ from pixeltui.config import (
     SCHEDULER_OPTIONS,
     VAE_DIR,
 )
+from pixeltui.a1111_paste import ParsedParams, parse_a1111
 from pixeltui.image_render import palette_swatch_text, render_palette_strip, render_png
+from pixeltui.paste_screen import PasteCivitaiScreen
 from pixeltui import prompt_store, settings_store
 
 COLOR_PRESETS = [8, 16, 24, 32, 64]
@@ -356,6 +358,7 @@ class PixelTUI(App):
         Binding("o", "open_external", "Open"),
         Binding("f", "full_preview", "Full preview"),
         Binding("l", "toggle_log", "Log"),
+        Binding("v", "paste_civitai", "Paste CivitAI"),
         Binding("q", "quit", "Quit"),
     ]
 
@@ -1213,6 +1216,121 @@ class PixelTUI(App):
 
     def action_interrupt(self) -> None:
         self.run_worker(self._interrupt(), exclusive=False)
+
+    def action_paste_civitai(self) -> None:
+        """Open a modal for pasting A1111/CivitAI generation parameters."""
+        self.push_screen(PasteCivitaiScreen(), self._on_civitai_pasted)
+
+    def _on_civitai_pasted(self, text: str | None) -> None:
+        if not text:
+            return
+        parsed = parse_a1111(text)
+        if parsed is None:
+            self._set_status(
+                "paste: no 'Steps:' line found — not A1111 format"
+            )
+            return
+        applied, skipped = self._apply_civitai_params(parsed)
+        parts: list[str] = []
+        if applied:
+            parts.append(f"applied: {', '.join(applied)}")
+        if skipped:
+            parts.append(f"skipped: {', '.join(skipped)}")
+        self._set_status("paste: " + ("; ".join(parts) if parts else "nothing to apply"))
+        self._save_settings()
+        self._refresh_pending_info()
+
+    def _match_checkpoint(self, raw: str) -> str | None:
+        """Best-effort map of an A1111 'Model: ...' string to an installed file.
+
+        CivitAI writes backslash-separated Windows paths like
+        ``ILL\\plantMilkModelSuite_walnut.safetensors``; installed files are
+        flat filenames under ``models/checkpoints/``. Normalize slashes, then
+        try exact → basename → startswith against the on-disk list.
+        """
+        if not raw:
+            return None
+        available = self._files_in(CHECKPOINTS_DIR)
+        if not available:
+            return None
+        candidate = raw.replace("\\", "/").strip()
+        base = candidate.rsplit("/", 1)[-1]
+        for name in available:
+            if name == candidate:
+                return name
+        for name in available:
+            if name == base:
+                return name
+        for name in available:
+            if name.startswith(candidate) or name.startswith(base):
+                return name
+        return None
+
+    def _apply_civitai_params(self, p: ParsedParams) -> tuple[list[str], list[str]]:
+        """Push parsed params into the matching widgets. Returns (applied, skipped).
+
+        Rules: only touch fields the block actually contains. Skip any enum
+        value that isn't in the running Select's options (applying an
+        out-of-enum value would produce HTTP 400 at queue time — we'd rather
+        the user see "skipped: sampler(LMS)" and pick one manually).
+        """
+        applied: list[str] = []
+        skipped: list[str] = []
+
+        if p.positive is not None:
+            self.query_one("#prompt", TextArea).load_text(p.positive)
+            applied.append("prompt")
+        if p.negative is not None:
+            self.query_one("#negative", TextArea).load_text(p.negative)
+            applied.append("negative")
+        if p.seed is not None:
+            self.query_one("#seed", Input).value = str(p.seed)
+            applied.append(f"seed={p.seed}")
+        if p.steps is not None:
+            self.query_one("#steps", Input).value = str(p.steps)
+            applied.append(f"steps={p.steps}")
+        if p.cfg is not None:
+            self.query_one("#cfg", Input).value = str(p.cfg)
+            self._cfg = p.cfg
+            applied.append(f"cfg={p.cfg}")
+        if p.sampler is not None:
+            if p.sampler in SAMPLER_OPTIONS:
+                self.query_one("#sel-sampler", Select).value = p.sampler
+                self._sampler = p.sampler
+                applied.append(f"sampler={p.sampler}")
+            else:
+                skipped.append(f"sampler({p.sampler})")
+        if p.scheduler is not None:
+            if p.scheduler in SCHEDULER_OPTIONS:
+                self.query_one("#sel-scheduler", Select).value = p.scheduler
+                self._scheduler = p.scheduler
+                applied.append(f"scheduler={p.scheduler}")
+            else:
+                skipped.append(f"scheduler({p.scheduler})")
+        if p.clip_skip is not None:
+            if p.clip_skip in CLIP_SKIP_OPTIONS:
+                self.query_one("#sel-clip-skip", Select).value = p.clip_skip
+                self._clip_skip = p.clip_skip
+                applied.append(f"clip_skip={p.clip_skip}")
+            else:
+                skipped.append(f"clip_skip({p.clip_skip})")
+        if p.model is not None:
+            match = self._match_checkpoint(p.model)
+            if match is not None:
+                self.query_one("#sel-checkpoint", Select).value = match
+                self._checkpoint = match
+                applied.append(f"checkpoint={match}")
+            else:
+                skipped.append(f"model({p.model})")
+        # Size is informational only — the workflow is pinned to the
+        # EmptyLatentImage in workflow_template.json. Report it so the user
+        # isn't surprised that 1024x1536 didn't take effect.
+        if p.width is not None and p.height is not None:
+            skipped.append(f"size({p.width}x{p.height}, template is 1024x1024)")
+        # Anything the parser didn't know what to do with.
+        if p.unknown:
+            skipped.append("fields=" + ",".join(sorted(p.unknown.keys())))
+        return applied, skipped
 
     def _toggle_log(self, force_on: bool = False) -> None:
         panel = self.query_one("#log-panel")
