@@ -1,0 +1,20 @@
+{
+  "prompt": "UPDATED sword",
+  "negative": "blurry, smooth",
+  "palette": "pico-8-1x.png",
+  "colors": 16,
+  "seed": "",
+  "steps": 28,
+  "cfg": 6.0,
+  "sampler": "euler_ancestral",
+  "scheduler": "simple",
+  "clip_skip": 1,
+  "checkpoint": "Illustrious-XL-v1.0.safetensors",
+  "lora": "skormino_pixel_art_style_v8.safetensors",
+  "vae": "sdxl_vae.safetensors",
+  "dither": "none",
+  "cleanup_colors": true,
+  "pixelize": "Grid.pixelate",
+  "apply_pixeldetector": false,
+  "grid_pixelate_size": 8
+}

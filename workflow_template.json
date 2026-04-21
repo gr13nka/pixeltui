@@ -1,0 +1,123 @@
+{
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "Illustrious-XL-v1.0.safetensors"
+    }
+  },
+  "2": {
+    "class_type": "LoraLoader",
+    "inputs": {
+      "model": ["1", 0],
+      "clip": ["1", 1],
+      "lora_name": "skormino_pixel_art_style_v8.safetensors",
+      "strength_model": 1.0,
+      "strength_clip": 1.0
+    }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["12", 0],
+      "text": "pixpix, 8-bit, pixel_art, a fantasy sword, limited color palette, crisp pixels"
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["12", 0],
+      "text": "blurry, anti-aliased, smooth, gradient, noise, jpeg artifacts, photorealistic, 3d render, soft shading, depth of field, bokeh, glow, bloom, text, watermark, cropped"
+    }
+  },
+  "12": {
+    "class_type": "CLIPSetLastLayer",
+    "inputs": {
+      "clip": ["2", 1],
+      "stop_at_clip_layer": -1
+    }
+  },
+  "5": {
+    "class_type": "EmptyLatentImage",
+    "inputs": {
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1
+    }
+  },
+  "6": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": 0,
+      "steps": 28,
+      "cfg": 6.0,
+      "sampler_name": "euler_ancestral",
+      "scheduler": "simple",
+      "denoise": 1.0,
+      "model": ["2", 0],
+      "positive": ["3", 0],
+      "negative": ["4", 0],
+      "latent_image": ["5", 0]
+    }
+  },
+  "7": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "sdxl_vae.safetensors"
+    }
+  },
+  "8": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["6", 0],
+      "vae": ["7", 0]
+    }
+  },
+  "9": {
+    "class_type": "PixelArtLoadPalettes",
+    "inputs": {
+      "image": "pico-8-1x.png",
+      "render_all_palettes_in_grid": false,
+      "grid_settings": "Grid settings",
+      "paletteList_grid_font_size": 40,
+      "paletteList_grid_font_color": "#f40e12",
+      "paletteList_grid_background": "#fff",
+      "paletteList_grid_cols": 6,
+      "paletteList_grid_add_border": true,
+      "paletteList_grid_border_width": 3
+    }
+  },
+  "10": {
+    "class_type": "PixelArtDetectorConverter",
+    "inputs": {
+      "images": ["8", 0],
+      "palette": "GAMEBOY",
+      "resize_w": 1024,
+      "resize_h": 1024,
+      "resize_type": "contain",
+      "pixelize": "Grid.pixelate",
+      "grid_pixelate_grid_scan_size": 8,
+      "reduce_colors_before_palette_swap": false,
+      "reduce_colors_method": "Image.quantize",
+      "reduce_colors_max_colors": 16,
+      "apply_pixeldetector_max_colors": false,
+      "image_quantize_reduce_method": "MAXCOVERAGE",
+      "opencv_settings": "OpenCV.kmeans",
+      "opencv_kmeans_centers": "RANDOM_CENTERS",
+      "opencv_kmeans_attempts": 10,
+      "opencv_criteria_max_iterations": 10,
+      "pycluster_kmeans_metrics": "EUCLIDEAN_SQUARE",
+      "cleanup": "Clean up colors",
+      "cleanup_colors": true,
+      "cleanup_pixels_threshold": 0.02,
+      "dither": "none",
+      "paletteList": ["9", 0]
+    }
+  },
+  "11": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": ["10", 0],
+      "filename_prefix": "pixelart"
+    }
+  }
+}

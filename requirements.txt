@@ -1,0 +1,2 @@
+textual>=0.80
+# aiohttp and Pillow already ship with ComfyUI

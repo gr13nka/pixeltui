@@ -1,0 +1,12 @@
+[
+  {
+    "name": "sword",
+    "prompt": "UPDATED sword",
+    "negative": "blurry, smooth"
+  },
+  {
+    "name": "friren",
+    "prompt": "pixpix, pixel_art, 8-bit, masterpiece, solo, reaching_towards_viewer, foreshortening, arm_out_of_frame, convenient_arm, completely_nude,  frieren_\\(sousou_no_frieren\\),  white_background, long hair, barefoot, looking_at_viewer, earrings, from_above, close-up, ",
+    "negative": "(gradient:1.2), bad_quality, low_quality, worst_quality, blurry, smooth, 3d_render, cgi, oversaturated, jpeg_artifacts, oily_skin, shiny_body, missing_fingers, bad_hands, bad_feet, extra_digits, bad_anatomy, watermark, signature, artist_name, username, english_text, realistic, photorealistic, pokemon_(creature), 3d_character, photo_realistic, 3d_game, anti-aliasing,soft_shading"
+  }
+]
